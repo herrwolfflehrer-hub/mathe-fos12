@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Von der Sekante zur Tangente_v04</title>
+<style>
+/* Plan: ruhige Lernseite, helle Karten auf kühlem Grund. Links Graph mit Formel, rechts Regler.
+   Farben tragen Bedeutung: P blau, Q orange, Sekante rot, Tangente grün. */
+:root{
+  --bg:#f3f5f9; --card:#ffffff; --ink:#172033; --muted:#566178; --line:#d9dfea;
+  --accent:#1f3a6e; --p:#1d4ed8; --q:#c2410c; --sek:#b91c1c; --tan:#15803d; --viol:#6d28d9;
+  --hint:#fff7e0; --hint-line:#e0a800;
+  color-scheme:light;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.4;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.app{max-width:1100px;margin:0 auto;padding:12px 16px 28px;display:grid;gap:12px}
+header{background:var(--accent);color:#fff;border-radius:14px;padding:12px 16px}
+header h1{margin:0;font-size:clamp(20px,5.4vw,28px);line-height:1.2;text-wrap:balance}
+header p{margin:6px 0 0;font-size:15px;opacity:.92}
+.cols{display:grid;gap:12px;align-items:start}
+.col{display:grid;gap:12px;min-width:0}
+.card{background:var(--card);border-radius:14px;padding:12px 14px;box-shadow:0 1px 3px rgba(23,32,51,.1)}
+.stage{position:relative;height:clamp(220px,34vh,320px);padding:0;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;cursor:grab}
+.reset{margin-left:auto;min-height:40px;padding:4px 12px;font-size:14px}
+.chk{display:flex;align-items:center;gap:12px;min-height:46px;font-weight:700;font-size:17px;cursor:pointer}
+.chk input{width:26px;height:26px;flex:none;accent-color:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 4px}
+.chip{border-radius:999px;border:2px solid;padding:3px 12px;font-weight:700;font-size:16px;font-variant-numeric:tabular-nums;background:#fff}
+.chip.p{border-color:var(--p);color:var(--p)} .chip.q{border-color:var(--q);color:var(--q)}
+.eq{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0;font-size:clamp(17px,4.6vw,21px);font-variant-numeric:tabular-nums}
+.frac{display:inline-flex;flex-direction:column;align-items:center;text-align:center}
+.frac>span{padding:0 6px;white-space:nowrap}
+.frac>span+span{border-top:2px solid var(--ink)}
+.res{background:#fdeceb;border:2px solid var(--sek);color:#7f1414;border-radius:10px;padding:2px 12px;font-weight:800;white-space:nowrap}
+.res.undef{background:#eef1f6;border-color:var(--muted);color:var(--muted);font-weight:600;white-space:normal;font-size:16px}
+.sentence{margin:6px 0 0;color:var(--muted);font-size:15px}
+.lg{font-weight:700;font-size:17px;color:var(--sek)}
+.slider .lab{display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 8px;font-weight:700;font-size:16px;font-variant-numeric:tabular-nums}
+.slider.p .lab{color:var(--p)} .slider.q .lab{color:var(--q)}
+.slider .lab small{font-weight:500;color:var(--muted);font-size:14px}
+input[type=range]{width:100%;height:44px;margin:0;background:transparent}
+#sa{accent-color:var(--p)} #sb{accent-color:var(--q)}
+.ends{display:grid;grid-template-columns:1fr auto 1fr;font-size:13px;color:var(--muted);margin:-6px 4px 10px}
+.ends:last-child{margin-bottom:0}
+.ends span:nth-child(2){text-align:center;font-weight:700;color:var(--ink)}
+.ends span:last-child{text-align:right}
+.btn{min-height:46px;border-radius:10px;border:1px solid var(--accent);background:#fff;color:var(--accent);font:inherit;font-weight:700;padding:8px 16px;cursor:pointer;touch-action:manipulation}
+.btn:disabled{opacity:.5;cursor:default}
+.btn:active:not(:disabled){transform:scale(.98)}
+:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+.hints{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+.hints li{background:var(--hint);border-left:4px solid var(--hint-line);border-radius:6px;padding:8px 10px;font-size:15px}
+[hidden]{display:none!important}
+@media (min-width:860px){
+  .cols{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+  .stage{height:clamp(320px,58vh,520px)}
+}
+@media (prefers-reduced-motion:reduce){.btn:active:not(:disabled){transform:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Wie schnell lädt der Akku um 1 Uhr?</h1>
+    <p>Verschieben Sie die Punkte P und Q und beobachten Sie die durchschnittliche Ladegeschwindigkeit m. Mit zwei Fingern zoomen Sie in den Graphen. Finden Sie so die Ladegeschwindigkeit genau um 1 Uhr heraus.</p>
+  </header>
+
+  <div class="cols">
+    <div class="col">
+      <section class="card stage" aria-label="Graph des Akkustands">
+        <canvas id="cv" role="img" aria-label="Akkustand in Prozent über der Zeit, mit Sekante durch die Punkte P und Q. Die Punkte lassen sich mit dem Finger verschieben, mit zwei Fingern wird gezoomt."></canvas>
+      </section>
+      <section class="card" aria-live="polite">
+        <div class="chips"><span class="chip p" id="cp"></span><span class="chip q" id="cq"></span><button class="btn reset" id="reset" type="button" aria-label="Zurücksetzen: Punkte und Ausschnitt wie am Anfang">Zurücksetzen</button></div>
+        <label class="chk" for="cbS"><input type="checkbox" id="cbS" checked> Steigung m anzeigen</label>
+        <div id="shown">
+          <div class="eq" id="eqA"></div>
+          <div class="eq" id="eqB"></div>
+          <p class="sentence" id="sentence"></p>
+        </div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="card">
+        <label class="slider p" for="sa"><span class="lab"><span>x₁ (Punkt P)</span><span id="va"></span></span></label>
+        <input type="range" id="sa" min="-1" max="1" step="any" aria-label="x₁, Position von Punkt P">
+        <div class="ends"><span>22 Uhr</span><span>1 Uhr</span><span>2 Uhr</span></div>
+        <label class="slider q" for="sb"><span class="lab"><span>x₂ (Punkt Q)</span><span id="vb"></span></span></label>
+        <input type="range" id="sb" min="-1" max="1" step="any" aria-label="x₂, Position von Punkt Q">
+        <div class="ends"><span>22 Uhr</span><span>1 Uhr</span><span>2 Uhr</span></div>
+      </section>
+
+      <section class="card">
+        <button class="btn" id="hintBtn" type="button">Tipp anzeigen</button>
+        <ul class="hints" id="hints"></ul>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+/* Akku-Modell: x = Uhrzeit in h (0 = Mitternacht), f(x) = Akkustand in % */
+const F=x=>x*((-4*x*x+30)*x*x-50)+70;
+const dF=x=>(-20*x*x+90)*x*x-50;          /* nur für die Tangente, wird nie als Zahl angezeigt */
+const X0=1, F0=F(X0), DOM=[-2,2], MINH=1e-6;
+const FULL={xmin:-2.2,xmax:2.2,ymin:30,ymax:105};
+const RATIO=(FULL.ymax-FULL.ymin)/(FULL.xmax-FULL.xmin);
+const XS_MIN=2e-4, XS_MAX=9;
+const MINUS='−';
+const $=id=>document.getElementById(id);
+const r6=v=>Math.round(v*1e6)/1e6;
+const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+
+function fmtT(v,maxd){
+  const s=Math.abs(v).toFixed(maxd); const parts=s.split('.'); let dd=parts[1]||'';
+  while(dd.length&&dd.charAt(dd.length-1)==='0') dd=dd.slice(0,-1);
+  const neg=v<0&&Number(s)!==0;
+  return (neg?MINUS:'')+parts[0]+(dd?','+dd:'');
+}
+const par=(v,d)=>{const s=fmtT(v,d);return s.charAt(0)===MINUS?'('+s+')':s;};
+function clock(x){
+  const tm=((x%24)+24)%24, mins=Math.round(tm*60);
+  if(Math.abs(tm*60-mins)>0.003) return '';
+  return Math.floor(mins/60)%24+':'+String(mins%60).padStart(2,'0')+' Uhr';
+}
+
+/* Regler: Mitte = 1 Uhr, nach außen gröber, nahe 1 Uhr sehr fein */
+const toX=s=>r6(X0+(s<0?3*s*s*s:s*s*s));
+const toS=x=>{const o=x-X0;return o<0?-Math.cbrt(-o/3):Math.cbrt(o);};
+
+const A0=-1, B0=1;
+let a=A0, b=B0, hintStage=0;
+let view={...FULL};
+
+/* ---------- Canvas ---------- */
+const cv=$('cv'), ctx=cv.getContext('2d');
+let cw=300,ch=300,dpr=1;
+let lay={L:40,T:12,W:240,H:200};
+const sx=x=>lay.L+(x-view.xmin)/(view.xmax-view.xmin)*lay.W;
+const sy=y=>lay.T+(view.ymax-y)/(view.ymax-view.ymin)*lay.H;
+const ix=px=>view.xmin+(px-lay.L)/lay.W*(view.xmax-view.xmin);
+const iy=py=>view.ymax-(py-lay.T)/lay.H*(view.ymax-view.ymin);
+
+function resize(){
+  const r=cv.getBoundingClientRect();
+  dpr=Math.max(1,window.devicePixelRatio||1);
+  cw=Math.max(200,r.width); ch=Math.max(160,r.height);
+  cv.width=Math.round(cw*dpr); cv.height=Math.round(ch*dpr);
+  draw();
+}
+if(window.ResizeObserver) new ResizeObserver(resize).observe(cv.parentElement); else window.addEventListener('resize',resize);
+
+function niceStep(span,target){
+  const raw=span/target, p=Math.pow(10,Math.floor(Math.log10(raw))), f=raw/p;
+  return (f<1.5?1:f<3.5?2:f<7.5?5:10)*p;
+}
+const decOf=step=>Math.max(0,-Math.floor(Math.log10(step)+1e-9));
+const tangentAlpha=h=>clamp((Math.log10(0.5)-Math.log10(Math.max(h,1e-12)))/(Math.log10(0.5)-Math.log10(0.02)),0,1);
+
+function draw(){
+  const fullView=(view.xmax-view.xmin)>=3;
+  const T=12, R=14, B=fullView?58:40;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.fillStyle='#fff'; ctx.fillRect(0,0,cw,ch);
+  ctx.font='12px system-ui,sans-serif';
+  const H=ch-T-B;
+  const syStep=niceStep(view.ymax-view.ymin,Math.max(3,H/46)), ydec=decOf(syStep);
+  const yt=[]; for(let k=Math.ceil(view.ymin/syStep);k*syStep<=view.ymax;k++){const v=k*syStep;yt.push({v,lab:fmtT(v,ydec)});}
+  const L=Math.max(20,...yt.map(t=>ctx.measureText(t.lab).width))+34, W=cw-L-R;
+  lay={L,T,W,H};
+  cv.dataset.xspan=String(view.xmax-view.xmin);
+
+  /* Gitter und Beschriftung */
+  ctx.strokeStyle='#e3e8f0'; ctx.lineWidth=1; ctx.fillStyle='#566178';
+  const sxStep=niceStep(view.xmax-view.xmin,Math.max(3,W/80)), xdec=decOf(sxStep);
+  ctx.textAlign='center'; ctx.textBaseline='top';
+  for(let k=Math.ceil(view.xmin/sxStep);k*sxStep<=view.xmax;k++){
+    const v=k*sxStep, px=Math.round(sx(v))+.5;
+    ctx.beginPath();ctx.moveTo(px,T);ctx.lineTo(px,T+H);ctx.stroke();
+    ctx.fillText(fmtT(v,xdec),px,T+H+5);
+    if(fullView&&Math.abs(v-Math.round(v))<1e-9) ctx.fillText(((Math.round(v)%24)+24)%24+' Uhr',px,T+H+20);
+  }
+  ctx.textAlign='right'; ctx.textBaseline='middle';
+  yt.forEach(t=>{const py=Math.round(sy(t.v))+.5;ctx.beginPath();ctx.moveTo(L,py);ctx.lineTo(L+W,py);ctx.stroke();ctx.fillText(t.lab,L-6,py);});
+  ctx.strokeStyle='#9aa5b8'; ctx.strokeRect(L+.5,T+.5,W-1,H-1);
+  ctx.fillStyle='#172033'; ctx.font='600 12px system-ui,sans-serif';
+  ctx.textAlign='right'; ctx.textBaseline='bottom'; ctx.fillText('x in h',L+W,ch-2);
+  ctx.save();ctx.translate(12,T+H/2);ctx.rotate(-Math.PI/2);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('Akkustand f(x) in %',0,0);ctx.restore();
+
+  ctx.save(); ctx.beginPath(); ctx.rect(L,T,W,H); ctx.clip();
+
+  /* Zeitpunkt 1 Uhr */
+  const tx=sx(X0);
+  ctx.setLineDash([5,5]); ctx.strokeStyle='#7b8599'; ctx.lineWidth=1.5;
+  if(tx>L&&tx<L+W){ctx.beginPath();ctx.moveTo(tx,T);ctx.lineTo(tx,T+H);ctx.stroke();}
+  ctx.setLineDash([]);
+
+  /* Graph */
+  const x0=Math.max(view.xmin,DOM[0]), x1=Math.min(view.xmax,DOM[1]);
+  if(x0<x1){
+    ctx.beginPath(); const N=Math.max(60,Math.ceil(W/2));
+    for(let i=0;i<=N;i++){const x=x0+(x1-x0)*i/N,px=sx(x),py=sy(F(x));if(i)ctx.lineTo(px,py);else ctx.moveTo(px,py);}
+    ctx.strokeStyle='#172033'; ctx.lineWidth=2.6; ctx.lineJoin='round'; ctx.stroke();
+  }
+
+  const fa=F(a), fb=F(b), valid=Math.abs(b-a)>=MINH-1e-12;
+  const lineThrough=(m,xa,ya)=>{ctx.beginPath();ctx.moveTo(sx(view.xmin),sy(ya+m*(view.xmin-xa)));ctx.lineTo(sx(view.xmax),sy(ya+m*(view.xmax-xa)));ctx.stroke();};
+
+  /* Steigungsdreieck */
+  const ax=sx(a),ay=sy(fa),bx=sx(b),by=sy(fb);
+  if(valid){
+    ctx.setLineDash([5,4]); ctx.lineWidth=1.6; ctx.strokeStyle='#6d28d9';
+    ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(bx,ay); ctx.lineTo(bx,by); ctx.stroke(); ctx.setLineDash([]);
+  }
+  /* Tangente in P: blendet ein, wenn Q nah an P liegt */
+  const ta=tangentAlpha(Math.abs(b-a)), tm=dF(a);
+  if(ta>0){
+    ctx.save(); ctx.lineCap='round'; ctx.strokeStyle='#15803d';
+    ctx.globalAlpha=ta*.35; ctx.lineWidth=7; lineThrough(tm,a,fa);
+    ctx.globalAlpha=ta; ctx.lineWidth=2.5; ctx.setLineDash([9,6]); lineThrough(tm,a,fa);
+    ctx.restore();
+  }
+  /* Sekante */
+  if(valid){
+    const m=(fb-fa)/(b-a);
+    ctx.strokeStyle='#b91c1c'; ctx.lineWidth=2.4; lineThrough(m,a,fa);
+    ctx.fillStyle='#6d28d9'; ctx.font='italic 600 12px system-ui,sans-serif';
+    ctx.lineWidth=4;ctx.strokeStyle='#fff';ctx.lineJoin='round';
+    if(Math.abs(bx-ax)>78){ctx.textAlign='center';ctx.textBaseline=by<ay?'top':'bottom';
+      const t1='x₂ '+MINUS+' x₁', yy=ay+(by<ay?5:-5); ctx.strokeText(t1,(ax+bx)/2,yy); ctx.fillText(t1,(ax+bx)/2,yy);}
+    if(Math.abs(by-ay)>28){
+      const txt='f(x₂) '+MINUS+' f(x₁)', wdt=ctx.measureText(txt).width;
+      ctx.textBaseline='middle';
+      if(bx+8+wdt<L+W){ctx.textAlign='left';ctx.strokeText(txt,bx+8,(ay+by)/2);ctx.fillText(txt,bx+8,(ay+by)/2);}
+      else{ctx.textAlign='right';ctx.strokeText(txt,bx-8,(ay+by)/2);ctx.fillText(txt,bx-8,(ay+by)/2);}
+    }
+  }
+  /* Beschriftung der Tangente (unten rechts, damit nichts verdeckt wird) */
+  if(ta>0.5){
+    ctx.save(); ctx.globalAlpha=ta; ctx.font='700 13px system-ui,sans-serif';
+    const lab='Tangente in P', lw=ctx.measureText(lab).width, rx=L+W-8, by0=T+H-8;
+    ctx.textAlign='right'; ctx.textBaseline='bottom';
+    ctx.lineWidth=4; ctx.strokeStyle='#fff'; ctx.lineJoin='round'; ctx.strokeText(lab,rx,by0);
+    ctx.fillStyle='#15803d'; ctx.fillText(lab,rx,by0);
+    ctx.strokeStyle='#15803d'; ctx.lineWidth=2.5; ctx.setLineDash([6,4]);
+    ctx.beginPath(); ctx.moveTo(rx-lw-34,by0-6); ctx.lineTo(rx-lw-6,by0-6); ctx.stroke();
+    ctx.restore();
+  }
+
+  /* 1-Uhr-Marke auf der Kurve */
+  if(tx>L&&tx<L+W){
+    const ty=sy(F0);
+    if(ty>T&&ty<T+H){ctx.beginPath();ctx.arc(tx,ty,5,0,6.283);ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#172033';ctx.stroke();}
+  }
+  /* Punkte */
+  const dist=Math.abs(ax-bx);
+  const dot=(x,col,lab,side)=>{
+    const px=sx(x),py=sy(F(x));
+    ctx.beginPath();ctx.arc(px,py,17,0,6.283);ctx.fillStyle=col+'22';ctx.fill();
+    ctx.beginPath();ctx.arc(px,py,9,0,6.283);ctx.fillStyle=col;ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle='#fff';ctx.stroke();
+    ctx.fillStyle=col;ctx.font='700 15px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    const dx=dist<40?side*14:0, dy=(py<T+30)?24:-25;
+    ctx.fillText(lab,px+dx,py+dy);
+  };
+  dot(a,'#1d4ed8','P',a<=b?-1:1);
+  if(Math.abs(b-a)>1e-9) dot(b,'#c2410c','Q',b>=a?1:-1);
+  ctx.restore();
+
+  /* Beschriftung 1 Uhr */
+  ctx.fillStyle='#172033'; ctx.font='700 13px system-ui,sans-serif'; ctx.textBaseline='top';
+  if(tx>L+34&&tx<L+W-34){ctx.textAlign='center';ctx.fillText('1 Uhr',tx,T+4);}
+  else if(tx<=L+34){ctx.textAlign='left';ctx.fillText('◂ 1 Uhr',L+6,T+4);}
+  else{ctx.textAlign='right';ctx.fillText('1 Uhr ▸',L+W-6,T+4);}
+}
+
+/* ---------- Anzeige ---------- */
+const frac=(n,d)=>'<span class="frac"><span>'+n+'</span><span>'+d+'</span></span>';
+function update(){
+  const dx=r6(b-a), valid=Math.abs(dx)>=MINH-1e-12;
+  const cl=x=>{const c=clock(x);return c?' <small>('+c+')</small>':'';};
+  $('va').innerHTML='x₁ = '+fmtT(a,6)+' h'+cl(a);
+  $('vb').innerHTML='x₂ = '+fmtT(b,6)+' h'+cl(b);
+  const d=valid?clamp(Math.ceil(-Math.log10(Math.abs(dx)))+3,2,8):3;
+  const fa=F(a), fb=F(b);
+  $('cp').textContent='P('+fmtT(a,6)+' | '+fmtT(fa,d)+')';
+  $('cq').textContent='Q('+fmtT(b,6)+' | '+fmtT(fb,d)+')';
+  const on=$('cbS').checked;
+  $('shown').hidden=!on;
+  if(on){
+    $('eqA').innerHTML='m = '+frac('f(x₂) '+MINUS+' f(x₁)','x₂ '+MINUS+' x₁');
+    if(valid){
+      const m=(fb-fa)/(b-a);
+      $('eqB').innerHTML='= '+frac(fmtT(fb,d)+' '+MINUS+' '+par(fa,d),fmtT(b,6)+' '+MINUS+' '+par(a,6))+' = <span class="res">'+fmtT(m,3)+' %/h</span> <span class="lg">Ladegeschwindigkeit</span>';
+      const lo=Math.min(a,b), hi=Math.max(a,b);
+      $('sentence').textContent='Zwischen x = '+fmtT(lo,6)+' h und x = '+fmtT(hi,6)+' h '+(m<0?'sinkt':'steigt')+' der Akkustand im Schnitt um '+fmtT(Math.abs(m),2)+' Prozentpunkte pro Stunde.';
+    }else{
+      $('eqB').innerHTML='= <span class="res undef">x₂ − x₁ = 0. Durch 0 kann man nicht teilen.</span>';
+      $('sentence').textContent='Ziehen Sie einen der beiden Punkte ein kleines Stück weg.';
+    }
+  }
+  draw();
+}
+$('cbS').addEventListener('change',update);
+
+/* ---------- Regler ---------- */
+$('sa').addEventListener('input',e=>{a=toX(parseFloat(e.target.value));update();});
+$('sb').addEventListener('input',e=>{b=toX(parseFloat(e.target.value));update();});
+
+/* ---------- Zurücksetzen ---------- */
+$('reset').addEventListener('click',()=>{
+  a=A0; b=B0; view={...FULL};
+  $('sa').value=toS(a); $('sb').value=toS(b);
+  update();
+});
+
+/* ---------- Ausschnitt: Zoom und Verschieben ---------- */
+function setViewFixed(dataX,dataY,px,py,xs){
+  xs=clamp(xs,XS_MIN,XS_MAX); const ys=xs*RATIO;
+  view.xmin=dataX-(px-lay.L)/lay.W*xs; view.xmax=view.xmin+xs;
+  view.ymax=dataY+(py-lay.T)/lay.H*ys; view.ymin=view.ymax-ys;
+}
+
+/* ---------- Zeiger: Punkte ziehen, verschieben, mit zwei Fingern zoomen ---------- */
+const ptrs=new Map(); let mode=null, drag=null, panAnchor=null, pinch=null;
+const pos=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};};
+cv.addEventListener('pointerdown',e=>{
+  const p=pos(e); ptrs.set(e.pointerId,p);
+  try{cv.setPointerCapture(e.pointerId);}catch(_){}
+  if(ptrs.size===1){
+    const R=e.pointerType==='mouse'?24:38;
+    const pa={x:sx(a),y:sy(F(a))}, pb={x:sx(b),y:sy(F(b))};
+    const da=Math.hypot(p.x-pa.x,p.y-pa.y), db=Math.hypot(p.x-pb.x,p.y-pb.y);
+    if(Math.min(da,db)<=R){
+      let which=da<db?'a':'b';
+      if(Math.abs(da-db)<4){ /* Punkte liegen übereinander: nach Berührseite entscheiden */
+        const mid=(pa.x+pb.x)/2, left=a<=b?'a':'b', right=a<=b?'b':'a';
+        which=p.x<mid?left:right;
+      }
+      mode='drag'; drag={id:e.pointerId,which,off:(which==='a'?pa.x:pb.x)-p.x};
+    }else{mode='pan'; panAnchor={x:ix(p.x),y:iy(p.y)};}
+    cv.style.cursor='grabbing';
+  }else if(ptrs.size===2){
+    mode='pinch'; drag=null;
+    const [p1,p2]=[...ptrs.values()];
+    pinch={d:Math.hypot(p1.x-p2.x,p1.y-p2.y)||1,c:{x:(p1.x+p2.x)/2,y:(p1.y+p2.y)/2}};
+  }
+  e.preventDefault();
+});
+cv.addEventListener('pointermove',e=>{
+  if(!ptrs.has(e.pointerId)) return;
+  const p=pos(e); ptrs.set(e.pointerId,p);
+  if(mode==='drag'&&drag&&e.pointerId===drag.id){
+    const x=r6(clamp(ix(p.x+drag.off),DOM[0],DOM[1]));
+    if(drag.which==='a'){a=x;$('sa').value=toS(x);} else {b=x;$('sb').value=toS(x);}
+    update();
+  }else if(mode==='pan'){
+    setViewFixed(panAnchor.x,panAnchor.y,p.x,p.y,view.xmax-view.xmin); draw();
+  }else if(mode==='pinch'&&ptrs.size>=2){
+    const [p1,p2]=[...ptrs.values()];
+    const d=Math.hypot(p1.x-p2.x,p1.y-p2.y)||1, c={x:(p1.x+p2.x)/2,y:(p1.y+p2.y)/2};
+    const xs=view.xmax-view.xmin;
+    setViewFixed(ix(pinch.c.x),iy(pinch.c.y),c.x,c.y,xs/(d/pinch.d));
+    pinch={d,c}; draw();
+  }
+  e.preventDefault();
+});
+function endPtr(e){
+  ptrs.delete(e.pointerId);
+  if(ptrs.size===0){mode=null;drag=null;cv.style.cursor='grab';}
+  else if(ptrs.size===1){
+    const p=[...ptrs.values()][0]; mode='pan'; drag=null; panAnchor={x:ix(p.x),y:iy(p.y)};
+  }
+}
+cv.addEventListener('pointerup',endPtr);
+cv.addEventListener('pointercancel',endPtr);
+cv.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const p=pos(e), k=Math.exp(-e.deltaY*(e.deltaMode===1?0.05:0.0016));
+  setViewFixed(ix(p.x),iy(p.y),p.x,p.y,(view.xmax-view.xmin)/k); draw();
+},{passive:false});
+
+/* ---------- Tipps ---------- */
+const HINTS=[
+ 'Ihr Zeitraum sollte 1 Uhr enthalten, sonst messen Sie eine andere Stelle.',
+ 'Vergleichen Sie lange und kurze Zeiträume um 1 Uhr. Was passiert mit m?',
+ 'Schieben Sie beide Punkte so nah wie möglich an 1 Uhr heran (feiner mit den Reglern) und zoomen Sie mit zwei Fingern hinein. Lesen Sie m ab.'
+];
+$('hintBtn').addEventListener('click',()=>{
+  if(hintStage>=HINTS.length) return;
+  const li=document.createElement('li'); li.textContent=HINTS[hintStage];
+  $('hints').appendChild(li); hintStage++;
+  const btn=$('hintBtn');
+  if(hintStage>=HINTS.length){btn.disabled=true;btn.textContent='Alle Tipps angezeigt';}
+  else btn.textContent='Nächster Tipp ('+(hintStage+1)+' von '+HINTS.length+')';
+});
+
+/* ---------- Start ---------- */
+$('sa').value=toS(a); $('sb').value=toS(b);
+resize(); update();
+})();
+</script>
+</body>
+</html>
